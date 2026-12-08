@@ -55,7 +55,7 @@ Toute autre valeur est considérée comme vide (cf. `parse_date()` dans `legacy/
 1. Si l'une des deux dates est vide ou invalide → erreur : « Les dates de l'exercice sont obligatoires. »
 2. Si la date de début est supérieure ou égale à la date de fin → erreur : « La date de fin doit être postérieure à la date de début. »
 
-Les deux erreurs peuvent apparaître ensemble : dans ce cas, les deux messages sont affichés, séparés par un espace, dans un seul bandeau. **Quand une date est vide, le message 2 apparaît aussi** (voir B-SOC-2).
+Les deux erreurs peuvent apparaître ensemble : dans ce cas, les deux messages sont affichés, séparés par un espace, dans un seul bandeau. **Quand la date de début est vide ou invalide, le message 2 apparaît aussi** (voir B-SOC-2). Une date de fin vide ne déclenche que le message 1.
 
 Remarque : la date de début égale à la date de fin est refusée (comparaison stricte « fin > début »).
 
@@ -86,7 +86,7 @@ Chaque critère se vérifie sur la page moderne, avec le seed standard (`01_sche
 3. **Liste des devises** — Les quatre devises sont proposées, et la devise enregistrée est sélectionnée.
 4. **Modification réussie** — Changer la devise en USD et la fin en 2027-06-30, enregistrer : le message de succès s'affiche, la page recharge avec les nouvelles valeurs, et la base contient ces valeurs. Le nom « Ketchup Compta » est inchangé.
 5. **Format DD/MM/YYYY** — Saisir `01/01/2027` comme début est accepté et stocké en `2027-01-01`.
-6. **Dates manquantes** — Vider une date et enregistrer affiche « Les dates de l'exercice sont obligatoires. » **et** « La date de fin doit être postérieure à la date de début. » (cf. B-SOC-2), et n'écrit rien en base.
+6. **Dates manquantes** — Vider la date de début et enregistrer affiche « Les dates de l'exercice sont obligatoires. » **et** « La date de fin doit être postérieure à la date de début. » (cf. B-SOC-2). Vider la date de fin n'affiche que le premier message. Dans les deux cas, rien n'est écrit en base.
 7. **Dates incohérentes** — Début 2026-12-31 et fin 2026-01-01 affiche « La date de fin doit être postérieure à la date de début. » et n'écrit rien en base.
 8. **Début égal à fin** — Début = fin = 2026-06-30 est refusé avec le même message.
 9. **Double erreur** — Dates vides ET début ≥ fin : les deux messages apparaissent dans le même bandeau, dans l'ordre 1 puis 2.
@@ -99,7 +99,7 @@ Chaque critère se vérifie sur la page moderne, avec le seed standard (`01_sche
 À consigner dans la liste des bugs legacy, à traiter hors migration :
 
 - **B-SOC-1** : après une erreur de validation, la saisie de l'utilisateur est perdue au profit des valeurs de la base.
-- **B-SOC-2** : si une date est vide ou invalide, `parse_date()` renvoie `null`, `db_escape(null)` renvoie la chaîne `'NULL'`, et la comparaison `'NULL' >= '2026-12-31'` (chaîne) est vraie. Le message « date de fin doit être postérieure… » s'affiche donc à tort en plus du message « obligatoires ». Le comportement est à reproduire tel quel.
+- **B-SOC-2** : si la date de début est vide ou invalide, `parse_date()` renvoie `null`, `db_escape(null)` renvoie la chaîne `'NULL'`, et la comparaison `'NULL' >= '2026-12-31'` (chaîne) est vraie. Le message « date de fin doit être postérieure… » s'affiche donc à tort en plus du message « obligatoires ». Le comportement est à reproduire tel quel.
 
 ## Hors critères (à décider plus tard)
 

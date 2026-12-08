@@ -13,14 +13,15 @@ Ajouter les deux règles de validation, leurs messages exacts, et le comportemen
 - Règle 1 : si l'une des deux dates est vide ou invalide → « Les dates de l'exercice sont obligatoires. »
 - Règle 2 : si début ≥ fin → « La date de fin doit être postérieure à la date de début. »
 - Les deux messages s'affichent dans un seul bandeau, séparés par un espace, dans l'ordre 1 puis 2.
-- **B-SOC-2** : quand une date est vide, le message 2 s'affiche aussi. Reproduire : la comparaison se fait sur la chaîne `'NULL'` (ce que renvoie `db_escape(null)` côté legacy) et `'NULL' >= '2026-12-31'` est vrai. Dans la version moderne, reproduire le résultat observable, sans reprendre le mécanisme SQL-escape.
+- **B-SOC-2** : quand la date de **début** est vide ou invalide, le message 2 s'affiche aussi (une date de fin vide ne déclenche que le message 1). Reproduire : la comparaison se fait sur la chaîne `'NULL'` (ce que renvoie `db_escape(null)` côté legacy) et `'NULL' >= '2026-12-31'` est vrai, alors que `'2026-01-01' >= 'NULL'` est faux. Dans la version moderne, reproduire le résultat observable, sans reprendre le mécanisme SQL-escape.
 - Aucune écriture en base quand une erreur survient.
 - **B-SOC-1** : après une erreur, le formulaire réaffiche les valeurs **de la base**, pas celles saisies.
 - Ajouter ces deux cas de bug dans la liste des bugs legacy à traiter plus tard (le fichier de liste n'existe pas encore, le créer si nécessaire).
 
 ## Critères d'acceptation
 
-- [ ] Vider une date et enregistrer affiche « Les dates de l'exercice sont obligatoires. » et « La date de fin doit être postérieure à la date de début. », et n'écrit rien en base.
+- [ ] Vider la date de début et enregistrer affiche « Les dates de l'exercice sont obligatoires. » et « La date de fin doit être postérieure à la date de début. », et n'écrit rien en base.
+- [ ] Vider la date de fin et enregistrer n'affiche que « Les dates de l'exercice sont obligatoires. », et n'écrit rien en base.
 - [ ] Début 2026-12-31 et fin 2026-01-01 affiche uniquement « La date de fin doit être postérieure à la date de début. ».
 - [ ] Début = fin = 2026-06-30 affiche le message de la règle 2.
 - [ ] Dates vides ET début ≥ fin : les deux messages apparaissent dans le même bandeau, dans l'ordre.
