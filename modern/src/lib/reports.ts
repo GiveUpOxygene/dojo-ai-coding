@@ -212,3 +212,71 @@ export function getLedgerReport(filters: LedgerFilters): LedgerReport {
 
   return { accounts, grandDebit, grandCredit };
 }
+
+/** Ligne de la balance générale. */
+export type TrialBalanceRow = {
+  code: string;
+  label: string;
+  total_debit: number;
+  total_credit: number;
+  solde_debit: number;
+  solde_credit: number;
+};
+
+export type TrialBalance = {
+  rows: TrialBalanceRow[];
+  grandDebit: number;
+  grandCredit: number;
+  grandSoldeDebit: number;
+  grandSoldeCredit: number;
+};
+
+/**
+ * Balance générale (cf. docs/issues/etats/PRD.md, « Balance ») : pas de filtre.
+ * - requête du legacy à l'identique : le filtre `posted` est dans la clause ON du LEFT JOIN
+ *   sur `entries`, donc les lignes de la table `entry_lines` restent comptées ;
+ * - `HAVING SUM(débit) > 0 OR SUM(crédit) > 0` : les comptes aux seuls montants négatifs
+ *   sont masqués (B-ETA-2) ;
+ * - solde = débit − crédit ; soldes débiteur (> 0) et créditeur (valeur absolue, < 0).
+ */
+export function getTrialBalance(): TrialBalance {
+  const db = getDb();
+  const rows = db
+    .prepare(
+      `SELECT a.code, a.label, SUM(el.debit) AS total_debit, SUM(el.credit) AS total_credit
+         FROM accounts a
+         LEFT JOIN entry_lines el ON el.account_id = a.id
+         LEFT JOIN entries e ON el.entry_id = e.id AND e.status = 'posted'
+        GROUP BY a.id, a.code, a.label
+       HAVING total_debit > 0 OR total_credit > 0
+        ORDER BY a.code`,
+    )
+    .all() as Record<string, unknown>[];
+
+  const result: TrialBalanceRow[] = rows.map((r) => {
+    const totalDebit = Number(r.total_debit);
+    const totalCredit = Number(r.total_credit);
+    const solde = totalDebit - totalCredit;
+    return {
+      code: String(r.code),
+      label: String(r.label),
+      total_debit: totalDebit,
+      total_credit: totalCredit,
+      solde_debit: solde > 0 ? solde : 0,
+      solde_credit: solde < 0 ? Math.abs(solde) : 0,
+    };
+  });
+
+  let grandDebit = 0;
+  let grandCredit = 0;
+  let grandSoldeDebit = 0;
+  let grandSoldeCredit = 0;
+  for (const r of result) {
+    grandDebit += r.total_debit;
+    grandCredit += r.total_credit;
+    grandSoldeDebit += r.solde_debit;
+    grandSoldeCredit += r.solde_credit;
+  }
+
+  return { rows: result, grandDebit, grandCredit, grandSoldeDebit, grandSoldeCredit };
+}
