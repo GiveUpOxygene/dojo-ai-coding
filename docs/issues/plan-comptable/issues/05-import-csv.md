@@ -13,7 +13,7 @@ Ajouter le formulaire d'import CSV en bas de page, avec la lecture, l'upsert par
 - Formulaire multipart en bas de page : champ fichier `.csv`, bouton « Importer », aide « (Format: code;libelle;type;actif) ».
 - Pas de fichier ou erreur d'upload : « Erreur lors de l'upload du fichier. », rien d'écrit.
 - Lecture UTF-8, séparateur `;`, **première ligne ignorée** (toujours).
-- Par ligne : moins de 2 colonnes → ignorée ; code ou libellé vide au sens PHP → ignorée ; type absent ou vide → `general` ; actif absent → 1, sinon 1 si valeur non nulle, 0 sinon.
+- Par ligne : moins de 2 colonnes → ignorée ; code ou libellé vide au sens PHP → ignorée ; type absent → `general` ; type présent mais vide → chaîne vide (comme le legacy, B-PLC-4) ; actif absent → 1, sinon 1 si valeur non nulle, 0 sinon.
 - Upsert par code (correspondance exacte, sensible à la casse) : mise à jour du libellé, du type et de l'actif, ou création.
 - Chaque ligne écrite à part, **sans transaction** (comme le legacy).
 - Compteur = lignes traitées, mises à jour comprises. Message « N comptes importés. ».

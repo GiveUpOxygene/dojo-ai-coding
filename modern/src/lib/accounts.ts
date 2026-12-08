@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
-import { phpTruthy } from "@/lib/legacy";
+import { phpEmpty, phpTrim, phpTruthy } from "@/lib/legacy";
 
 /** Ligne du plan comptable (cf. docs/issues/plan-comptable/PRD.md). */
 export type AccountRow = {
@@ -177,4 +177,49 @@ export function deleteAccount(id: number, authorId: number): void {
     db.exec("ROLLBACK");
     throw err;
   }
+}
+
+/** Ligne valide d'un import CSV (après contrôle des colonnes et des valeurs vides). */
+export type ImportedAccount = { code: string; label: string; type: string; is_active: number };
+
+/**
+ * Lit les lignes d'un CSV `code;libelle;type;actif` comme le legacy :
+ * - la première ligne est toujours ignorée (en-tête) ;
+ * - moins de 2 colonnes, ou code / libellé vide au sens PHP → ligne ignorée ;
+ * - type : 3ᵉ colonne reprise telle quelle (vide compris) ; absente → `general` ;
+ * - actif : 4ᵉ colonne ; absente → 1 ; sinon 1 si intval() non nul, 0 sinon.
+ */
+export function parseAccountRows(rows: string[][]): ImportedAccount[] {
+  const accounts: ImportedAccount[] = [];
+  for (const row of rows.slice(1)) {
+    if (row.length < 2) continue;
+    const code = phpTrim(row[0]);
+    const label = phpTrim(row[1]);
+    if (phpEmpty(code) || phpEmpty(label)) continue;
+    const type = row.length > 2 ? phpTrim(row[2]) : "general";
+    const isActive = row.length > 3 ? ((Number.parseInt(row[3], 10) || 0) !== 0 ? 1 : 0) : 1;
+    accounts.push({ code, label, type, is_active: isActive });
+  }
+  return accounts;
+}
+
+/**
+ * Crée ou met à jour (par code exact, sensible à la casse) chaque compte, sans transaction
+ * (comme le legacy), puis écrit une seule ligne d'audit `IMPORT`. Renvoie le compteur.
+ */
+export function importAccounts(accounts: ImportedAccount[], authorId: number): number {
+  const db = getDb();
+  const findByCode = db.prepare("SELECT id FROM accounts WHERE code = ?");
+  const update = db.prepare("UPDATE accounts SET label = ?, type = ?, is_active = ? WHERE code = ?");
+  const insert = db.prepare("INSERT INTO accounts (code, label, type, is_active) VALUES (?, ?, ?, ?)");
+
+  for (const a of accounts) {
+    if (findByCode.get(a.code) !== undefined) {
+      update.run(a.label, a.type, a.is_active, a.code);
+    } else {
+      insert.run(a.code, a.label, a.type, a.is_active);
+    }
+  }
+  writeAudit(db, authorId, "IMPORT", "accounts", 0, `Imported ${accounts.length} accounts from CSV`);
+  return accounts.length;
 }

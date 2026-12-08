@@ -84,7 +84,7 @@ Messages joints par un espace, dans un seul bandeau. **Après une erreur** : pas
 - Par ligne :
   - moins de 2 colonnes → ligne ignorée ;
   - code ou libellé vide (au sens PHP, `"0"` compte comme vide) → ligne ignorée ;
-  - type : 3ᵉ colonne, espaces coupés ; absent ou vide → `general` ; repris tel quel, sans validation ;
+  - type : 3ᵉ colonne, espaces coupés ; absente → `general` ; présente mais vide → chaîne vide (comme le legacy, B-PLC-4) ; repris tel quel, sans validation ;
   - actif : 4ᵉ colonne ; absente → 1 ; présente → 1 si la valeur est non nulle (`intval`), 0 sinon.
 - **Upsert par code** (correspondance exacte, sensible à la casse) : code existant → libellé, type et actif mis à jour ; sinon → création.
 - Chaque ligne est écrite à part, **sans transaction**, comme le legacy.
