@@ -1,19 +1,23 @@
 import Link from "next/link";
-import { listJournals } from "@/lib/journals";
+import { getJournal, listJournals } from "@/lib/journals";
 import JournalForm from "./JournalForm";
 
 /** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
 const SUCCESS_MESSAGES: Record<string, string> = {
   created: "Journal créé.",
+  updated: "Journal mis à jour.",
 };
 
 export default async function JournauxPage({
   searchParams,
 }: {
-  searchParams: Promise<{ succes?: string }>;
+  searchParams: Promise<{ succes?: string; edit?: string }>;
 }) {
-  const { succes } = await searchParams;
+  const { succes, edit } = await searchParams;
   const successText = succes ? SUCCESS_MESSAGES[succes] : undefined;
+  // Mode édition (?edit=<id>). Id inconnu : on retombe en création, comme le legacy.
+  const editId = Number.parseInt(edit ?? "0", 10) || 0;
+  const editJournal = editId ? getJournal(editId) : undefined;
   const journals = listJournals();
 
   return (
@@ -27,7 +31,11 @@ export default async function JournauxPage({
       )}
 
       <div className="mt-6">
-        <JournalForm />
+        {/* key : remonte le formulaire quand on passe de la création à l'édition (pas d'erreur résiduelle). */}
+        <JournalForm
+          key={editJournal ? `edit-${editJournal.id}` : "create"}
+          editJournal={editJournal}
+        />
       </div>
 
       <div className="mt-6 overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
