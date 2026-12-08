@@ -1,0 +1,4 @@
+# Secrets locaux (ne pas commiter)
+.env
+.env.*
+!.env.example

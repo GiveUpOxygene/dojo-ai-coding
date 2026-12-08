@@ -9,3 +9,7 @@ data/
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
+
+# Variables d'environnement locales (secrets)
+.env
+.env.*
