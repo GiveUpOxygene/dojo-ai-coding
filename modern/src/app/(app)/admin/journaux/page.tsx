@@ -1,20 +1,28 @@
 import Link from "next/link";
 import { getJournal, listJournals } from "@/lib/journals";
+import DeleteJournalButton from "./DeleteJournalButton";
 import JournalForm from "./JournalForm";
 
 /** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
 const SUCCESS_MESSAGES: Record<string, string> = {
   created: "Journal créé.",
   updated: "Journal mis à jour.",
+  deleted: "Journal supprimé.",
+};
+
+/** Messages d'erreur de suppression, identiques au legacy. */
+const ERROR_MESSAGES: Record<string, string> = {
+  ecritures: "Impossible de supprimer : ce journal contient des écritures.",
 };
 
 export default async function JournauxPage({
   searchParams,
 }: {
-  searchParams: Promise<{ succes?: string; edit?: string }>;
+  searchParams: Promise<{ succes?: string; edit?: string; erreur?: string }>;
 }) {
-  const { succes, edit } = await searchParams;
+  const { succes, edit, erreur } = await searchParams;
   const successText = succes ? SUCCESS_MESSAGES[succes] : undefined;
+  const errorText = erreur ? ERROR_MESSAGES[erreur] : undefined;
   // Mode édition (?edit=<id>). Id inconnu : on retombe en création, comme le legacy.
   const editId = Number.parseInt(edit ?? "0", 10) || 0;
   const editJournal = editId ? getJournal(editId) : undefined;
@@ -27,6 +35,12 @@ export default async function JournauxPage({
       {successText && (
         <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
           {successText}
+        </div>
+      )}
+
+      {errorText && (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorText}
         </div>
       )}
 
@@ -69,12 +83,7 @@ export default async function JournauxPage({
                   >
                     Modifier
                   </Link>
-                  {/* Suppression branchée au ticket 04 : bouton présent, sans effet pour l'instant. */}
-                  {journal.entry_count === 0 && (
-                    <button type="button" className="text-red-600 hover:underline">
-                      Supprimer
-                    </button>
-                  )}
+                  {journal.entry_count === 0 && <DeleteJournalButton id={journal.id} />}
                 </td>
               </tr>
             ))}
