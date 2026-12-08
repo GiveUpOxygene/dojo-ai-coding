@@ -102,3 +102,28 @@ export function updateUser(
     throw err;
   }
 }
+
+/** Nombre d'écritures créées par un utilisateur. */
+export function countEntriesBy(userId: number): number {
+  const row = getDb()
+    .prepare("SELECT COUNT(*) AS n FROM entries WHERE created_by = ?")
+    .get(userId) as { n: number };
+  return Number(row.n);
+}
+
+/**
+ * Supprime l'utilisateur et écrit l'audit `DELETE`, dans une même transaction.
+ * Comme le legacy, l'existence de `id` n'est pas vérifiée (voir B-USR-3).
+ */
+export function deleteUser(id: number, authorId: number): void {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM users WHERE id = ?").run(id);
+    writeAudit(db, authorId, "DELETE", "users", id, "User deleted");
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
