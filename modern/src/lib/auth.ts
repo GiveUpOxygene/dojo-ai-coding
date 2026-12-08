@@ -10,7 +10,7 @@ const COOKIE = "session";
  * pour pouvoir valider les mots de passe déjà en base sans réinitialiser.
  * (Volontairement faible : c'est le hash hérité, pas un exemple à suivre.)
  */
-function hashPassword(password: string): string {
+export function hashPassword(password: string): string {
   return createHash("md5").update("legacy" + password).digest("hex");
 }
 
