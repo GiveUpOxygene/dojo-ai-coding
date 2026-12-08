@@ -110,3 +110,105 @@ export function getJournalReport(journalId: string): JournalReport {
     grandCredit,
   };
 }
+
+/** Ligne du grand livre, avec son solde courant (cumul débit − crédit du compte). */
+export type LedgerLine = {
+  entry_date: string | null;
+  journal_code: string;
+  piece_number: string;
+  label: string;
+  debit: number;
+  credit: number;
+  running_balance: number;
+};
+
+/** Compte du grand livre : lignes triées et totaux du compte. */
+export type LedgerAccount = {
+  code: string;
+  label: string;
+  lines: LedgerLine[];
+  total_debit: number;
+  total_credit: number;
+};
+
+export type LedgerReport = {
+  accounts: LedgerAccount[];
+  grandDebit: number;
+  grandCredit: number;
+};
+
+export type LedgerFilters = { accountFrom: string; accountTo: string; journalId: string };
+
+/**
+ * Grand livre (cf. docs/issues/etats/PRD.md, « Grand livre ») :
+ * - lignes de pièces `posted` ; plage de comptes en comparaison de chaînes (`>=` / `<=`) ;
+ *   une valeur vide est ignorée (`if ($account_from)`) ;
+ * - filtre journal (`"0"` ignoré, `intval()` sinon) ;
+ * - tri par code de compte, date, id d'écriture, numéro de ligne ;
+ * - solde courant = cumul débit − crédit depuis la première ligne du compte.
+ */
+export function getLedgerReport(filters: LedgerFilters): LedgerReport {
+  const db = getDb();
+  const where: string[] = ["e.status = 'posted'"];
+  const params: (string | number)[] = [];
+  if (phpTruthy(filters.accountFrom)) {
+    where.push("a.code >= ?");
+    params.push(filters.accountFrom);
+  }
+  if (phpTruthy(filters.accountTo)) {
+    where.push("a.code <= ?");
+    params.push(filters.accountTo);
+  }
+  if (phpTruthy(filters.journalId)) {
+    where.push("e.journal_id = ?");
+    params.push(Number.parseInt(filters.journalId, 10) || 0);
+  }
+
+  const rows = db
+    .prepare(
+      `SELECT a.code AS account_code, a.label AS account_label,
+              e.entry_date, e.piece_number, j.code AS journal_code,
+              el.label AS line_label, el.debit, el.credit
+         FROM entry_lines el
+         INNER JOIN entries e ON el.entry_id = e.id
+         INNER JOIN accounts a ON el.account_id = a.id
+         LEFT JOIN journals j ON e.journal_id = j.id
+        WHERE ${where.join(" AND ")}
+        ORDER BY a.code, e.entry_date, e.id, el.line_no`,
+    )
+    .all(...params) as Record<string, unknown>[];
+
+  const accounts: LedgerAccount[] = [];
+  let grandDebit = 0;
+  let grandCredit = 0;
+
+  for (const r of rows) {
+    const code = str(r.account_code);
+    let account = accounts[accounts.length - 1];
+    if (!account || account.code !== code) {
+      account = { code, label: str(r.account_label), lines: [], total_debit: 0, total_credit: 0 };
+      accounts.push(account);
+    }
+    const debit = Number(r.debit);
+    const credit = Number(r.credit);
+    const previous = account.lines.length > 0 ? account.lines[account.lines.length - 1].running_balance : 0;
+    account.lines.push({
+      entry_date: r.entry_date === null ? null : String(r.entry_date),
+      journal_code: str(r.journal_code),
+      piece_number: str(r.piece_number),
+      label: str(r.line_label),
+      debit,
+      credit,
+      running_balance: previous + (debit - credit),
+    });
+    account.total_debit += debit;
+    account.total_credit += credit;
+  }
+
+  for (const a of accounts) {
+    grandDebit += a.total_debit;
+    grandCredit += a.total_credit;
+  }
+
+  return { accounts, grandDebit, grandCredit };
+}
