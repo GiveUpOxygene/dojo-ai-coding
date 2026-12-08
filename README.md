@@ -109,6 +109,62 @@ avec **Entrée**.
    > La clé ne « survit » pas d'une session de terminal à l'autre : si tu ouvres une nouvelle
    > fenêtre, refais la commande `export` / `$env:` ci-dessus avant de relancer `claude`.
 
+<details>
+<summary>🛠️ Troubleshooting : Claude Code n'utilise pas la clé API</summary>
+
+<details>
+<summary>J'ai répondu « No » quand Claude m'a demandé s'il devait utiliser la clé</summary>
+
+Au 1er lancement, Claude Code demande s'il doit utiliser la clé trouvée dans
+`ANTHROPIC_API_KEY`. La réponse sélectionnée par défaut est **No** : si tu as validé trop
+vite, Claude retient ce refus et ne repose plus la question.
+
+Pour annuler ce refus :
+
+1. Quitte Claude Code (`/exit`).
+2. Ouvre le fichier `.claude.json` de ton dossier personnel avec un éditeur de texte :
+   `~/.claude.json` sur macOS / Linux, `%USERPROFILE%\.claude.json` sur Windows.
+3. Cherche `customApiKeyResponses`, puis vide la liste `rejected` (garde les crochets) :
+   ```json
+   "customApiKeyResponses": {
+     "approved": [],
+     "rejected": []
+   }
+   ```
+4. Enregistre, puis relance `claude` dans le même terminal. Cette fois, réponds **Yes**.
+
+</details>
+
+<details>
+<summary>J'étais déjà connecté à Claude Code avec mon compte perso</summary>
+
+Si tu t'es déjà connecté à Claude Code avec ton abonnement (Pro, Max...), Claude continue
+d'utiliser ce compte et ignore la clé API du dojo. Tape `/status` dans Claude Code pour voir
+quel compte il utilise.
+
+Pour passer sur la clé du dojo :
+
+1. Dans Claude Code, tape `/logout`, puis quitte (`/exit`).
+2. Relance Claude Code avec la clé, dans le même terminal :
+   ```bash
+   # macOS / Linux
+   export ANTHROPIC_API_KEY="colle-ta-clé-ici"
+   claude
+   ```
+   ```powershell
+   # Windows (PowerShell)
+   $env:ANTHROPIC_API_KEY="colle-ta-clé-ici"
+   claude
+   ```
+3. Si Claude demande s'il doit utiliser la clé, réponds **Yes**.
+
+Après le dojo, `/login` te reconnecte à ton compte perso.
+
+</details>
+
+</details>
+
+
 4. **Colle ce message** dans Claude Code et laisse-le travailler (accepte les commandes qu'il propose) :
 
 > Installe Node.js version 24 ou plus si je ne l'ai pas déjà, de la manière la plus simple
