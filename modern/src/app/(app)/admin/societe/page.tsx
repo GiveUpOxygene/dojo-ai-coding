@@ -1,23 +1,33 @@
 import { CURRENCIES, defaultCompany, getCompany } from "@/lib/company";
+import { saveCompanyAction } from "./actions";
 
-export default function SocietePage() {
+const inputClass =
+  "w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-tomato-500 focus:ring-2 focus:ring-tomato-100";
+
+export default async function SocietePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string }>;
+}) {
+  const { saved } = await searchParams;
   const company = getCompany() ?? defaultCompany();
 
   return (
     <div className="max-w-2xl">
       <h1 className="text-2xl font-bold">Paramétrage de la Société</h1>
 
-      <form className="mt-6 space-y-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+      {saved && (
+        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+          Paramètres de la société enregistrés.
+        </div>
+      )}
+
+      <form action={saveCompanyAction} className="mt-6 space-y-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div>
           <label htmlFor="currency" className="mb-1 block text-sm font-medium text-gray-700">
             Devise
           </label>
-          <select
-            id="currency"
-            name="currency"
-            defaultValue={company.currency}
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-tomato-500 focus:ring-2 focus:ring-tomato-100"
-          >
+          <select id="currency" name="currency" defaultValue={company.currency} className={inputClass}>
             {CURRENCIES.map((c) => (
               <option key={c.code} value={c.code}>
                 {c.label}
@@ -37,7 +47,7 @@ export default function SocietePage() {
               type="date"
               required
               defaultValue={company.fiscal_year_start}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-tomato-500 focus:ring-2 focus:ring-tomato-100"
+              className={inputClass}
             />
           </div>
           <div>
@@ -50,14 +60,13 @@ export default function SocietePage() {
               type="date"
               required
               defaultValue={company.fiscal_year_end}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-tomato-500 focus:ring-2 focus:ring-tomato-100"
+              className={inputClass}
             />
           </div>
         </div>
 
-        {/* Pas encore branché : l'enregistrement arrive au ticket 02. */}
         <button
-          type="button"
+          type="submit"
           className="rounded-lg bg-tomato-600 px-4 py-2 font-semibold text-white transition hover:bg-tomato-700"
         >
           Enregistrer
