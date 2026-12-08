@@ -106,3 +106,28 @@ export function updateJournal(id: number, input: JournalInput, authorId: number)
     throw err;
   }
 }
+
+/** Nombre d'écritures d'un journal. */
+export function countEntriesInJournal(journalId: number): number {
+  const row = getDb()
+    .prepare("SELECT COUNT(*) AS n FROM entries WHERE journal_id = ?")
+    .get(journalId) as { n: number };
+  return Number(row.n);
+}
+
+/**
+ * Supprime le journal et écrit l'audit `DELETE`, dans une même transaction.
+ * Comme le legacy, l'existence de `id` n'est pas vérifiée (voir B-JRN-2).
+ */
+export function deleteJournal(id: number, authorId: number): void {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM journals WHERE id = ?").run(id);
+    writeAudit(db, authorId, "DELETE", "journals", id, "Journal deleted");
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}

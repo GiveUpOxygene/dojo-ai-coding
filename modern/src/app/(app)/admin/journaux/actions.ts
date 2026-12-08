@@ -3,7 +3,14 @@
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
 import { asciiUpper, phpEmpty, phpTruthy } from "@/lib/legacy";
-import { insertJournal, journalCodeExists, updateJournal, type JournalInput } from "@/lib/journals";
+import {
+  countEntriesInJournal,
+  deleteJournal,
+  insertJournal,
+  journalCodeExists,
+  updateJournal,
+  type JournalInput,
+} from "@/lib/journals";
 
 /** État renvoyé au formulaire : aucune redirection en cas d'erreur (comme le legacy). */
 export type JournalFormState = { errors?: string[] };
@@ -55,4 +62,22 @@ export async function saveJournalAction(
 
   insertJournal(input, session.uid);
   redirect("/admin/journaux?succes=created");
+}
+
+/**
+ * Supprime un journal (cf. PRD, « Suppression »). L'interdit « contient des écritures »
+ * est refait côté serveur. Les erreurs redirigent avec `?erreur=`, le succès avec `?succes=deleted`.
+ */
+export async function deleteJournalAction(formData: FormData): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const id = Number.parseInt(String(formData.get("id") ?? "0"), 10) || 0;
+
+  if (countEntriesInJournal(id) > 0) {
+    redirect("/admin/journaux?erreur=ecritures");
+  }
+
+  deleteJournal(id, session.uid);
+  redirect("/admin/journaux?succes=deleted");
 }
