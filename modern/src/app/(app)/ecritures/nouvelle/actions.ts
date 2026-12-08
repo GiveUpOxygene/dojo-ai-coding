@@ -2,11 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { createEntry, type NewEntryLine } from "@/lib/entries";
+import { createEntry, EntrySqlError, type NewEntryLine } from "@/lib/entries";
 import { parseDateFr, parseNumber, phpEmpty, phpTrim } from "@/lib/legacy";
 
-/** État renvoyé au formulaire : aucune redirection en cas d'erreur (comme le legacy). */
-export type EntryFormState = { errors?: string[] };
+/**
+ * État renvoyé au formulaire : aucune redirection en cas d'erreur (comme le legacy).
+ * `sqlError` : erreur SQL brute (B-ECR-2), affichée à la place du `die()` du legacy.
+ */
+export type EntryFormState = { errors?: string[]; sqlError?: string };
 
 /** Lit les lignes `line_<champ>_<index>` dans l'ordre des index (ordre d'envoi du legacy). */
 function readLines(formData: FormData) {
@@ -69,9 +72,15 @@ export async function saveEntryAction(_prev: EntryFormState, formData: FormData)
 
   if (errors.length > 0) return { errors };
 
-  const { id } = createEntry(
-    { journalId, entryDate, label, lines, totalDebit, totalCredit },
-    session.uid,
-  );
+  let id: number;
+  try {
+    ({ id } = createEntry({ journalId, entryDate, label, lines, totalDebit, totalCredit }, session.uid));
+  } catch (err) {
+    // En-tête déjà inséré et numéro consommé : c'est le comportement du legacy (B-ECR-2).
+    if (err instanceof EntrySqlError) {
+      return { sqlError: `SQL Error: ${err.message}\nQuery: ${err.query}` };
+    }
+    throw err;
+  }
   redirect(`/ecritures?id=${id}&succes=enregistree`);
 }

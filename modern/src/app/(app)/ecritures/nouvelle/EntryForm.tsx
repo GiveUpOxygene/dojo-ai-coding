@@ -48,7 +48,7 @@ export default function EntryForm({
 
   // Erreur serveur : React vide les champs non contrôlés, on repart d'un formulaire vierge.
   useEffect(() => {
-    if (state.errors) {
+    if (state.errors || state.sqlError) {
       setLines(Array.from({ length: INITIAL_LINES }, newLine));
     }
     // newLine dépend seulement de nextId (ref) : pas besoin de le lister.
@@ -72,6 +72,13 @@ export default function EntryForm({
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           {state.errors.join("<br>")}
         </div>
+      )}
+
+      {state.sqlError && (
+        // Texte brut, comme le `die()` du legacy : pas de mise en forme, retours à la ligne conservés.
+        <pre className="whitespace-pre-wrap rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {state.sqlError}
+        </pre>
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">

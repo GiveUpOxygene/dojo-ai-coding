@@ -194,6 +194,20 @@ export type NewEntryInput = {
 };
 
 /**
+ * Erreur SQL d'un INSERT de pièce, avec la requête en cause (équivalent du `die()` de `db_query()`
+ * du legacy : « SQL Error: … » suivi de « Query: … »).
+ */
+export class EntrySqlError extends Error {
+  constructor(
+    message: string,
+    public readonly query: string,
+  ) {
+    super(message);
+    this.name = "EntrySqlError";
+  }
+}
+
+/**
  * Enregistre une pièce comme le legacy, sans transaction (B-ECR-2) :
  * 1. numéro : prefixe + année du jour du serveur + next_number sur 6 chiffres, puis
  *    `next_number` incrémenté (sans vérifier le journal, B-ECR-3) ;
@@ -227,7 +241,13 @@ export function createEntry(input: NewEntryInput, authorId: number): { id: numbe
     "INSERT INTO entry_lines (entry_id, line_no, account_id, label, debit, credit) VALUES (?, ?, ?, ?, ?, ?)",
   );
   for (const l of input.lines) {
-    insertLine.run(id, l.lineNo, l.accountId, l.label, l.debit, l.credit);
+    try {
+      insertLine.run(id, l.lineNo, l.accountId, l.label, l.debit, l.credit);
+    } catch (err) {
+      // Requête reconstruite avec les valeurs, comme la chaîne SQL du legacy.
+      const query = `INSERT INTO entry_lines (entry_id, line_no, account_id, label, debit, credit) VALUES (${id}, ${l.lineNo}, ${l.accountId}, '${l.label}', ${l.debit}, ${l.credit})`;
+      throw new EntrySqlError((err as Error).message, query);
+    }
   }
 
   writeAudit(db, authorId, "CREATE", "entries", id, `Entry created: ${pieceNumber}`);
