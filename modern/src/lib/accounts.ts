@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { writeAudit } from "@/lib/audit";
 import { phpTruthy } from "@/lib/legacy";
 
 /** Ligne du plan comptable (cf. docs/issues/plan-comptable/PRD.md). */
@@ -77,4 +78,37 @@ export function listAccounts(filters: AccountFilters, requestedPage: number): Ac
     hasPrev: page > 1,
     hasNext: page < totalPages,
   };
+}
+
+/** Vrai si un AUTRE compte porte déjà ce code (`excludeId` = 0 à la création). */
+export function accountCodeExists(code: string, excludeId = 0): boolean {
+  return (
+    getDb().prepare("SELECT id FROM accounts WHERE code = ? AND id != ?").get(code, excludeId) !==
+    undefined
+  );
+}
+
+export type AccountInput = {
+  code: string;
+  label: string;
+  type: string;
+  is_active: number;
+};
+
+/** Crée le compte et écrit l'audit `CREATE`, dans une même transaction. */
+export function insertAccount(input: AccountInput, authorId: number): number {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    const result = db
+      .prepare("INSERT INTO accounts (code, label, type, is_active) VALUES (?, ?, ?, ?)")
+      .run(input.code, input.label, input.type, input.is_active);
+    const id = Number(result.lastInsertRowid);
+    writeAudit(db, authorId, "CREATE", "accounts", id, `Account ${input.code} created`);
+    db.exec("COMMIT");
+    return id;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
 }

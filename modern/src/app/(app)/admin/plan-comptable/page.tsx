@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { listAccounts, type AccountPage } from "@/lib/accounts";
+import AccountForm from "./AccountForm";
+
+/** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
+const SUCCESS_MESSAGES: Record<string, string> = {
+  created: "Compte créé.",
+};
 
 /** Types de compte, avec le libellé du formulaire legacy. */
 const TYPES: { value: string; label: string }[] = [
@@ -55,9 +61,10 @@ function Pagination({
 export default async function PlanComptablePage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; type?: string; page?: string }>;
+  searchParams: Promise<{ search?: string; type?: string; page?: string; succes?: string }>;
 }) {
   const params = await searchParams;
+  const successText = params.succes ? SUCCESS_MESSAGES[params.succes] : undefined;
   const search = params.search ?? "";
   const type = params.type ?? "";
   // intval() du legacy : une valeur non numérique vaut 0, donc page 1.
@@ -67,6 +74,16 @@ export default async function PlanComptablePage({
   return (
     <div>
       <h1 className="text-2xl font-bold">Plan Comptable</h1>
+
+      {successText && (
+        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+          {successText}
+        </div>
+      )}
+
+      <div className="mt-6">
+        <AccountForm />
+      </div>
 
       <form method="get" action="/admin/plan-comptable" className="mt-6 flex flex-wrap items-end gap-3">
         <div>
