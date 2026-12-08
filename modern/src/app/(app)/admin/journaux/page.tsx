@@ -1,10 +1,63 @@
-import StubPage from "@/components/StubPage";
+import Link from "next/link";
+import { listJournals } from "@/lib/journals";
 
-export default function Page() {
+export default function JournauxPage() {
+  const journals = listJournals();
+
   return (
-    <StubPage
-      title="Journaux"
-      legacyPath="legacy/www/modules/setup/journals.php"
-    />
+    <div>
+      <h1 className="text-2xl font-bold">Gestion des Journaux</h1>
+
+      <div className="mt-6 overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-gray-200 bg-gray-50 text-gray-600">
+            <tr>
+              <th className="px-4 py-3 font-semibold">Code</th>
+              <th className="px-4 py-3 font-semibold">Libellé</th>
+              <th className="px-4 py-3 font-semibold">Préfixe</th>
+              <th className="px-4 py-3 font-semibold">Prochain N°</th>
+              <th className="px-4 py-3 font-semibold">Nb écritures</th>
+              <th className="px-4 py-3 font-semibold">Actif</th>
+              <th className="px-4 py-3 font-semibold">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {journals.map((journal) => (
+              <tr key={journal.id} className="border-b border-gray-100 last:border-0">
+                <td className="px-4 py-3">
+                  <strong>{journal.code}</strong>
+                </td>
+                <td className="px-4 py-3">{journal.label}</td>
+                <td className="px-4 py-3">{journal.sequence_prefix}</td>
+                <td className="px-4 py-3">{journal.next_number}</td>
+                <td className="px-4 py-3">{journal.entry_count}</td>
+                <td className="px-4 py-3">{journal.is_active ? "Oui" : "Non"}</td>
+                <td className="space-x-3 px-4 py-3">
+                  <Link
+                    href={`/admin/journaux?edit=${journal.id}`}
+                    className="text-tomato-600 hover:underline"
+                  >
+                    Modifier
+                  </Link>
+                  {/* Suppression branchée au ticket 04 : bouton présent, sans effet pour l'instant. */}
+                  {journal.entry_count === 0 && (
+                    <button type="button" className="text-red-600 hover:underline">
+                      Supprimer
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-6 text-sm text-gray-600">
+        <p>
+          <strong>Note :</strong> Le format des numéros de pièce est : PRÉFIXE + ANNÉE + &apos;-&apos; +
+          NUMÉRO (ex : VE2024-000001)
+        </p>
+      </div>
+    </div>
   );
 }
