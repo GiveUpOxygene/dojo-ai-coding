@@ -47,10 +47,10 @@ Permettre à un utilisateur connecté de lister les écritures (filtres journal 
 - **En-tête** : Date (défaut : aujourd'hui), Journal (liste des journaux actifs, premier choix « -- Choisir -- »), Libellé. Tous obligatoires en intention (voir validation).
 - **Lignes** : dynamiques (voir ci-dessous). Chaque ligne : Compte (liste des comptes actifs, « -- » par défaut), Libellé de ligne (texte libre), Débit, Crédit (saisie décimale, virgule ou point acceptés, espaces retirés, valeur non numérique → 0).
 - **Interactivité** (client) :
-  - une ligne est ajoutée au chargement ;
+  - deux lignes sont ajoutées au chargement (le legacy appelle `addEntryLine()` deux fois) ;
   - « + Ajouter ligne » ajoute une ligne ; « X » supprime une ligne, seulement s'il en reste plus d'une ;
   - les lignes sont renumérotées après suppression ;
-  - les totaux débit et crédit sont recalculés à chaque saisie, avec deux décimales ;
+  - les totaux débit et crédit sont recalculés à chaque saisie, avec deux décimales, en lisant les montants comme `parseFloat()` (B-ECR-7) ;
   - l'indicateur d'équilibre affiche « Equilibre » si l'écart est ≤ 0.01, sinon « Ecart: X » (libellés sans accent, comme le legacy). Indicatif : le serveur reste seul juge.
 - **Bouton** « Enregistrer ».
 
@@ -115,6 +115,7 @@ Vérifiés sur la page moderne, avec le seed standard.
 - **B-ECR-4** : les montants négatifs sont acceptés (contrôle `> 0` seulement sur le débit et le crédit simultanés).
 - **B-ECR-5** : `db_escape(null)` renvoie la chaîne `'NULL'` : une date absente ou invalide est acceptée et stockée comme `NULL`, et « La date est obligatoire. » ne se déclenche jamais.
 - **B-ECR-6** : les messages d'erreur sont joints par `<br>` puis échappés : le texte `<br>` apparaît à l'écran.
+- **B-ECR-7** : l'indicateur d'équilibre et les totaux du formulaire lisent les montants avec `parseFloat()` (la virgule arrête la lecture : `1,5` vaut 1), alors que le serveur lit `1,5` comme 1.5. Le total affiché peut donc différer de ce qui est enregistré.
 
 Le mécanisme « formulaire vidé après erreur » reprend B-PLC-1 et B-USR-1 (pas de nouveau numéro).
 
