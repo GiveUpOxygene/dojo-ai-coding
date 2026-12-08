@@ -1,21 +1,25 @@
 import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
-import { listUsers } from "@/lib/users";
-import UserCreateForm from "./UserCreateForm";
+import { getUser, listUsers } from "@/lib/users";
+import UserForm from "./UserForm";
 
 /** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
 const SUCCESS_MESSAGES: Record<string, string> = {
   created: "Utilisateur créé.",
+  updated: "Utilisateur mis à jour.",
 };
 
 export default async function UtilisateursPage({
   searchParams,
 }: {
-  searchParams: Promise<{ succes?: string }>;
+  searchParams: Promise<{ succes?: string; edit?: string }>;
 }) {
-  const { succes } = await searchParams;
+  const { succes, edit } = await searchParams;
   const successText = succes ? SUCCESS_MESSAGES[succes] : undefined;
+  // Mode édition (?edit=<id>). Id inconnu : on retombe en création, comme le legacy.
+  const editId = Number.parseInt(edit ?? "0", 10) || 0;
+  const editUser = editId ? getUser(editId) : undefined;
   const session = await getSession();
   const users = listUsers();
 
@@ -30,7 +34,11 @@ export default async function UtilisateursPage({
       )}
 
       <div className="mt-6">
-        <UserCreateForm />
+        {/* key : remonte le formulaire quand on passe de la création à l'édition (pas d'erreur résiduelle). */}
+        <UserForm
+          key={editUser ? `edit-${editUser.id}` : "create"}
+          editUser={editUser}
+        />
       </div>
 
       <div className="mt-6 overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">

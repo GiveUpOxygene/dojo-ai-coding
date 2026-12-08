@@ -26,9 +26,28 @@ export function listUsers(): UserListRow[] {
     .all() as UserListRow[];
 }
 
-/** Vrai si un utilisateur porte déjà ce nom (sensible à la casse, comme le legacy). */
-export function usernameExists(username: string): boolean {
-  return getDb().prepare("SELECT id FROM users WHERE username = ?").get(username) !== undefined;
+/**
+ * Un utilisateur par id (pour le mode édition), ou undefined.
+ * Copie en objet simple : les lignes de node:sqlite n'ont pas de prototype
+ * et ne peuvent pas être passées à un composant client.
+ */
+export function getUser(id: number): { id: number; username: string } | undefined {
+  const row = getDb().prepare("SELECT id, username FROM users WHERE id = ?").get(id) as
+    | { id: number; username: string }
+    | undefined;
+  return row ? { id: Number(row.id), username: String(row.username) } : undefined;
+}
+
+/**
+ * Vrai si un AUTRE utilisateur porte déjà ce nom (sensible à la casse, comme le legacy).
+ * `excludeId` = 0 à la création : aucun id ne vaut 0.
+ */
+export function usernameExists(username: string, excludeId = 0): boolean {
+  return (
+    getDb()
+      .prepare("SELECT id FROM users WHERE username = ? AND id != ?")
+      .get(username, excludeId) !== undefined
+  );
 }
 
 /**
@@ -46,6 +65,38 @@ export function insertUser(username: string, passwordHash: string, authorId: num
     writeAudit(db, authorId, "CREATE", "users", id, `User ${username} created`);
     db.exec("COMMIT");
     return id;
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+/**
+ * Met à jour le nom, et le mot de passe seulement s'il est fourni (`passwordHash` non null),
+ * puis écrit l'audit `UPDATE`, dans une même transaction.
+ *
+ * Comme le legacy, l'existence de `id` n'est pas vérifiée (voir B-USR-2).
+ */
+export function updateUser(
+  id: number,
+  username: string,
+  passwordHash: string | null,
+  authorId: number,
+): void {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    if (passwordHash === null) {
+      db.prepare("UPDATE users SET username = ? WHERE id = ?").run(username, id);
+    } else {
+      db.prepare("UPDATE users SET username = ?, password_hash = ? WHERE id = ?").run(
+        username,
+        passwordHash,
+        id,
+      );
+    }
+    writeAudit(db, authorId, "UPDATE", "users", id, `User ${username} updated`);
+    db.exec("COMMIT");
   } catch (err) {
     db.exec("ROLLBACK");
     throw err;
