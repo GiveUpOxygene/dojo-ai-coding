@@ -64,3 +64,45 @@ export function insertJournal(input: JournalInput, authorId: number): number {
     throw err;
   }
 }
+
+/**
+ * Un journal complet par id (pour le mode édition), ou undefined.
+ * Copie en objet simple : les lignes node:sqlite ne peuvent pas aller dans un composant client.
+ */
+export function getJournal(id: number): JournalInput & { id: number } | undefined {
+  const row = getDb()
+    .prepare(
+      "SELECT id, code, label, sequence_prefix, next_number, is_active FROM journals WHERE id = ?",
+    )
+    .get(id) as
+    | { id: number; code: string; label: string; sequence_prefix: string; next_number: number; is_active: number }
+    | undefined;
+  if (!row) return undefined;
+  return {
+    id: Number(row.id),
+    code: String(row.code),
+    label: String(row.label),
+    sequence_prefix: String(row.sequence_prefix),
+    next_number: Number(row.next_number),
+    is_active: Number(row.is_active),
+  };
+}
+
+/**
+ * Met à jour tous les champs et écrit l'audit `UPDATE`, dans une même transaction.
+ * Comme le legacy, l'existence de `id` n'est pas vérifiée (voir B-JRN-2).
+ */
+export function updateJournal(id: number, input: JournalInput, authorId: number): void {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    db.prepare(
+      "UPDATE journals SET code = ?, label = ?, sequence_prefix = ?, next_number = ?, is_active = ? WHERE id = ?",
+    ).run(input.code, input.label, input.sequence_prefix, input.next_number, input.is_active, id);
+    writeAudit(db, authorId, "UPDATE", "journals", id, `Journal ${input.code} updated`);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
