@@ -1,0 +1,8 @@
+# Bugs du legacy (à traiter hors migration)
+
+Comportements du legacy (`legacy/`) reproduits à l'identique pendant la migration, puis consignés ici pour une correction ultérieure, décidée à part.
+
+| Id | Page | Description | Reproduit dans |
+|---|---|---|---|
+| B-SOC-1 | Société (`legacy/www/modules/setup/company.php`) | Après une erreur de validation, le formulaire réaffiche les valeurs enregistrées en base, et non celles saisies : la saisie est perdue. | `modern/src/app/(app)/admin/societe/` (redirection vers la page, qui relit la base) |
+| B-SOC-2 | Société (`legacy/www/modules/setup/company.php`) | Quand la date de début est vide ou invalide, `parse_date()` renvoie `null`, `db_escape(null)` renvoie la chaîne `'NULL'`, et la comparaison de chaînes `début >= fin` est vraie : le message « La date de fin doit être postérieure à la date de début. » s'affiche en plus du message « obligatoires ». Une date de fin vide ne déclenche pas ce message. | `modern/src/app/(app)/admin/societe/actions.ts` (`(start ?? "NULL") >= (end ?? "NULL")`) |

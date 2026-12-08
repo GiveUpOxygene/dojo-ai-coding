@@ -4,13 +4,24 @@ import { saveCompanyAction } from "./actions";
 const inputClass =
   "w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-tomato-500 focus:ring-2 focus:ring-tomato-100";
 
+/** Messages d'erreur, identiques au legacy. Ordre d'affichage : obligatoires, puis ordre. */
+const ERROR_MESSAGES: Record<string, string> = {
+  obligatoires: "Les dates de l'exercice sont obligatoires.",
+  ordre: "La date de fin doit être postérieure à la date de début.",
+};
+
 export default async function SocietePage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; erreur?: string }>;
 }) {
-  const { saved } = await searchParams;
+  const { saved, erreur } = await searchParams;
   const company = getCompany() ?? defaultCompany();
+
+  const errorCodes = (erreur ?? "")
+    .split(",")
+    .filter((code) => code in ERROR_MESSAGES);
+  const errorText = errorCodes.map((code) => ERROR_MESSAGES[code]).join(" ");
 
   return (
     <div className="max-w-2xl">
@@ -19,6 +30,12 @@ export default async function SocietePage({
       {saved && (
         <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
           Paramètres de la société enregistrés.
+        </div>
+      )}
+
+      {errorText && (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorText}
         </div>
       )}
 
