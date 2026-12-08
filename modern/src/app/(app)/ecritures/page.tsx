@@ -1,6 +1,13 @@
 import Link from "next/link";
-import { listActiveJournals, listEntries, type EntryPage } from "@/lib/entries";
+import { redirect } from "next/navigation";
+import { getEntry, listActiveJournals, listEntries, type EntryPage } from "@/lib/entries";
 import { formatDate, formatMoney } from "@/lib/format";
+import EntryView from "./EntryView";
+
+/** Messages d'erreur de redirection, identiques au legacy (flash). */
+const ERROR_MESSAGES: Record<string, string> = {
+  introuvable: "Pièce introuvable.",
+};
 
 const linkClass = "text-tomato-600 hover:underline";
 
@@ -49,9 +56,28 @@ function Pagination({
 export default async function EcrituresPage({
   searchParams,
 }: {
-  searchParams: Promise<{ journal_id?: string; search?: string; page?: string }>;
+  searchParams: Promise<{
+    id?: string;
+    succes?: string;
+    erreur?: string;
+    journal_id?: string;
+    search?: string;
+    page?: string;
+  }>;
 }) {
   const params = await searchParams;
+
+  // Consultation (`?id=<id>`), comme `edit.php?id=` du legacy.
+  if (params.id !== undefined) {
+    // intval() du legacy : 0 (ou non numérique) renvoie vers la saisie, comme edit.php sans id.
+    const id = Number.parseInt(params.id, 10) || 0;
+    if (id <= 0) redirect("/ecritures/nouvelle");
+    const entry = getEntry(id);
+    if (!entry) redirect("/ecritures?erreur=introuvable");
+    return <EntryView header={entry.header} lines={entry.lines} saved={params.succes === "enregistree"} />;
+  }
+
+  const errorText = params.erreur ? ERROR_MESSAGES[params.erreur] : undefined;
   const journalId = params.journal_id ?? "";
   const search = params.search ?? "";
   // intval() du legacy : une valeur non numérique vaut 0, donc page 1.
@@ -62,6 +88,12 @@ export default async function EcrituresPage({
 
   return (
     <div>
+      {errorText && (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorText}
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Toutes les Écritures</h1>
         <Link

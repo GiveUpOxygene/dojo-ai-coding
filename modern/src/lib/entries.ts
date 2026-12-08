@@ -97,3 +97,70 @@ export function listEntries(filters: EntryFilters, requestedPage: number): Entry
     hasNext: page < totalPages,
   };
 }
+
+/** En-tête d'une pièce, pour la consultation (cf. `edit.php?id=` du legacy). */
+export type EntryHeader = {
+  id: number;
+  entry_date: string | null;
+  piece_number: string;
+  label: string;
+  journal_code: string;
+  total_debit: number;
+  total_credit: number;
+};
+
+/** Ligne d'une pièce, avec le compte (LEFT JOIN : code et libellé peuvent être absents). */
+export type EntryLine = {
+  line_no: number;
+  account_code: string;
+  account_label: string;
+  label: string;
+  debit: number;
+  credit: number;
+};
+
+/** Pièce complète, ou undefined si l'id n'existe pas. */
+export function getEntry(id: number): { header: EntryHeader; lines: EntryLine[] } | undefined {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT e.id, e.entry_date, e.piece_number, e.label, e.total_debit, e.total_credit,
+              j.code AS journal_code
+         FROM entries e
+         LEFT JOIN journals j ON e.journal_id = j.id
+        WHERE e.id = ?`,
+    )
+    .get(id) as Record<string, unknown> | undefined;
+  if (!row) return undefined;
+
+  const lines = db
+    .prepare(
+      `SELECT el.line_no, el.label, el.debit, el.credit, a.code AS account_code, a.label AS account_label
+         FROM entry_lines el
+         LEFT JOIN accounts a ON el.account_id = a.id
+        WHERE el.entry_id = ?
+        ORDER BY el.line_no`,
+    )
+    .all(id) as Record<string, unknown>[];
+
+  const str = (v: unknown) => (v === null || v === undefined ? "" : String(v));
+  return {
+    header: {
+      id: Number(row.id),
+      entry_date: row.entry_date === null ? null : String(row.entry_date),
+      piece_number: str(row.piece_number),
+      label: str(row.label),
+      journal_code: str(row.journal_code),
+      total_debit: Number(row.total_debit),
+      total_credit: Number(row.total_credit),
+    },
+    lines: lines.map((l) => ({
+      line_no: Number(l.line_no),
+      account_code: str(l.account_code),
+      account_label: str(l.account_label),
+      label: str(l.label),
+      debit: Number(l.debit),
+      credit: Number(l.credit),
+    })),
+  };
+}
