@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createHash } from "node:crypto";
+import { writeAudit } from "@/lib/audit";
 import { getDb } from "@/lib/db";
 import { signSession, verifySession, type Session } from "@/lib/session";
 
@@ -32,10 +33,17 @@ export async function login(username: string, password: string): Promise<boolean
     path: "/",
     maxAge: 60 * 60 * 8, // 8 h
   });
+  // Comme le legacy : audit une fois la session ouverte, sous l'id du compte.
+  writeAudit(getDb(), user.id, "LOGIN", "user", user.id, "User logged in");
   return true;
 }
 
+/** Déconnexion : audit `LOGOUT` seulement s'il y a une session (comme le legacy), puis effacement du cookie. */
 export async function logout(): Promise<void> {
+  const session = await getSession();
+  if (session) {
+    writeAudit(getDb(), session.uid, "LOGOUT", "user", session.uid, "User logged out");
+  }
   (await cookies()).delete(COOKIE);
 }
 
