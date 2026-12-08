@@ -22,3 +22,26 @@ export function asciiUpper(value: string): string {
 export function phpTrim(value: string): string {
   return value.replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, "");
 }
+
+/**
+ * `parse_number()` du legacy puis `floatval()` : virgule remplacée par un point, espaces
+ * retirés, préfixe numérique lu, sinon 0 (une valeur vide ou non numérique vaut 0).
+ */
+export function parseNumber(value: string): number {
+  if (phpEmpty(value)) return 0;
+  const cleaned = value.replace(/,/g, ".").replace(/ /g, "");
+  const m = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(cleaned);
+  return m ? Number(m[0]) : 0;
+}
+
+/**
+ * `parse_date()` du legacy : DD/MM/YYYY → YYYY-MM-DD ; YYYY-MM-DD renvoyé tel quel
+ * (sans contrôle de calendrier) ; autre valeur ou vide → null.
+ */
+export function parseDateFr(value: string): string | null {
+  if (phpEmpty(value)) return null;
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+  if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  return null;
+}
