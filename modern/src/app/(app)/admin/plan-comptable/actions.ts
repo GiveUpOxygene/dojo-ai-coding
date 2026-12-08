@@ -2,7 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth";
-import { accountCodeExists, insertAccount, updateAccount } from "@/lib/accounts";
+import {
+  accountCodeExists,
+  countEntryLinesForAccount,
+  deleteAccount,
+  insertAccount,
+  updateAccount,
+} from "@/lib/accounts";
 import { phpEmpty, phpTruthy } from "@/lib/legacy";
 
 /** État renvoyé au formulaire : aucune redirection en cas d'erreur (comme le legacy). */
@@ -49,4 +55,23 @@ export async function saveAccountAction(
 
   insertAccount(input, session.uid);
   redirect("/admin/plan-comptable?succes=created");
+}
+
+/**
+ * Supprime un compte (cf. PRD, « Suppression »). L'interdit « utilisé dans des écritures »
+ * est refait côté serveur. Les erreurs redirigent avec `?erreur=`, le succès avec `?succes=deleted`.
+ */
+export async function deleteAccountAction(formData: FormData): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  // intval() du legacy : 0 pour une valeur non numérique.
+  const id = Number.parseInt(String(formData.get("id") ?? "0"), 10) || 0;
+
+  if (countEntryLinesForAccount(id) > 0) {
+    redirect("/admin/plan-comptable?erreur=ecritures");
+  }
+
+  deleteAccount(id, session.uid);
+  redirect("/admin/plan-comptable?succes=deleted");
 }
