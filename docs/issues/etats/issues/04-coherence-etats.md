@@ -22,3 +22,15 @@ Vérifier que les trois états donnent les résultats attendus sur les mêmes do
 - [ ] Compte aux seuls négatifs : absent de la balance, présent dans le grand livre (PRD 10, B-ETA-2).
 - [ ] Sur le seed seul, les totaux des trois états concordent (journal = grand livre = balance pour les débits et crédits).
 - [ ] Données de test supprimées, base revenue à son état initial.
+
+## Résultat (exécution du 8 décembre 2026)
+
+Procédure complète dans [../PARITE.md](../PARITE.md), exécutée sur le serveur de production (curl) :
+
+- Étape 0 : journal, grand livre et balance à 23 945,00 EUR ; « Balance équilibrée ». Conforme.
+- Étape 1 (B-ETA-1) : journal à 9 pièces et 1 023 945,00 EUR, pièce ORPH-TEST présente ; grand livre et balance inchangés (23 945,00 EUR), ORPH-TEST absente. Conforme.
+- Étape 2 (B-ETA-2) : compte 120000 absent de la balance, présent dans le grand livre ; « Attention : écart de 50,00 EUR ». Conforme.
+- Étape 3 : lignes de la base à 23 895 en débit et en crédit (23 945 − 50). Conforme.
+- Étape 4 : 8 écritures, 19 lignes, 1 audit : état initial retrouvé.
+
+Écarts avec le legacy : aucun constaté, les deux bugs sont reproduits tels que consignés.
