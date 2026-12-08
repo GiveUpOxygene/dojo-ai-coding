@@ -2,21 +2,30 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { getUser, listUsers } from "@/lib/users";
+import DeleteUserButton from "./DeleteUserButton";
 import UserForm from "./UserForm";
 
 /** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
 const SUCCESS_MESSAGES: Record<string, string> = {
   created: "Utilisateur créé.",
   updated: "Utilisateur mis à jour.",
+  deleted: "Utilisateur supprimé.",
+};
+
+/** Messages d'erreur de suppression, identiques au legacy. */
+const ERROR_MESSAGES: Record<string, string> = {
+  propre: "Vous ne pouvez pas supprimer votre propre compte.",
+  ecritures: "Impossible de supprimer : cet utilisateur a créé des écritures.",
 };
 
 export default async function UtilisateursPage({
   searchParams,
 }: {
-  searchParams: Promise<{ succes?: string; edit?: string }>;
+  searchParams: Promise<{ succes?: string; edit?: string; erreur?: string }>;
 }) {
-  const { succes, edit } = await searchParams;
+  const { succes, edit, erreur } = await searchParams;
   const successText = succes ? SUCCESS_MESSAGES[succes] : undefined;
+  const errorText = erreur ? ERROR_MESSAGES[erreur] : undefined;
   // Mode édition (?edit=<id>). Id inconnu : on retombe en création, comme le legacy.
   const editId = Number.parseInt(edit ?? "0", 10) || 0;
   const editUser = editId ? getUser(editId) : undefined;
@@ -30,6 +39,12 @@ export default async function UtilisateursPage({
       {successText && (
         <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
           {successText}
+        </div>
+      )}
+
+      {errorText && (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorText}
         </div>
       )}
 
@@ -76,12 +91,7 @@ export default async function UtilisateursPage({
                     >
                       Modifier
                     </Link>
-                    {/* Suppression branchée au ticket 04 : bouton présent, sans effet pour l'instant. */}
-                    {canDelete && (
-                      <button type="button" className="text-red-600 hover:underline">
-                        Supprimer
-                      </button>
-                    )}
+                    {canDelete && <DeleteUserButton id={user.id} />}
                   </td>
                 </tr>
               );

@@ -2,7 +2,13 @@
 
 import { redirect } from "next/navigation";
 import { getSession, hashPassword } from "@/lib/auth";
-import { insertUser, updateUser, usernameExists } from "@/lib/users";
+import {
+  countEntriesBy,
+  deleteUser,
+  insertUser,
+  updateUser,
+  usernameExists,
+} from "@/lib/users";
 
 /** État renvoyé au formulaire : aucune redirection en cas d'erreur (comme le legacy). */
 export type UserFormState = { errors?: string[] };
@@ -44,4 +50,26 @@ export async function saveUserAction(
 
   insertUser(username, hashPassword(password), session.uid);
   redirect("/admin/utilisateurs?succes=created");
+}
+
+/**
+ * Supprime un utilisateur (cf. PRD, « Suppression »). Les deux interdits sont
+ * refaits côté serveur, dans l'ordre du legacy. Les erreurs redirigent avec un
+ * code (`?erreur=`), le succès avec `?succes=deleted`.
+ */
+export async function deleteUserAction(formData: FormData): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const id = Number.parseInt(String(formData.get("id") ?? "0"), 10) || 0;
+
+  if (id === session.uid) {
+    redirect("/admin/utilisateurs?erreur=propre");
+  }
+  if (countEntriesBy(id) > 0) {
+    redirect("/admin/utilisateurs?erreur=ecritures");
+  }
+
+  deleteUser(id, session.uid);
+  redirect("/admin/utilisateurs?succes=deleted");
 }
