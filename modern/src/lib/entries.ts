@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
 import { phpTruthy } from "@/lib/legacy";
+import { writeAudit } from "@/lib/audit";
 
 /** Ligne de la liste des écritures (cf. docs/issues/ecritures/PRD.md). */
 export type EntryListRow = {
@@ -163,4 +164,72 @@ export function getEntry(id: number): { header: EntryHeader; lines: EntryLine[] 
       credit: Number(l.credit),
     })),
   };
+}
+
+/** Comptes proposés à la saisie : actifs seulement (`get_accounts()` du legacy). */
+export function listActiveAccounts(): { id: number; code: string; label: string }[] {
+  const rows = getDb()
+    .prepare("SELECT id, code, label FROM accounts WHERE is_active = 1 ORDER BY code")
+    .all() as { id: number; code: string; label: string }[];
+  return rows.map((r) => ({ id: Number(r.id), code: String(r.code), label: String(r.label) }));
+}
+
+/** Ligne retenue pour l'enregistrement (lignes sans compte déjà écartées). */
+export type NewEntryLine = {
+  lineNo: number;
+  accountId: number;
+  label: string;
+  debit: number;
+  credit: number;
+};
+
+export type NewEntryInput = {
+  journalId: number;
+  /** Date au format YYYY-MM-DD, ou la chaîne 'NULL' (B-ECR-5). */
+  entryDate: string;
+  label: string;
+  lines: NewEntryLine[];
+  totalDebit: number;
+  totalCredit: number;
+};
+
+/**
+ * Enregistre une pièce comme le legacy, sans transaction (B-ECR-2) :
+ * 1. numéro : prefixe + année du jour du serveur + next_number sur 6 chiffres, puis
+ *    `next_number` incrémenté (sans vérifier le journal, B-ECR-3) ;
+ * 2. en-tête `posted` ; 3. une ligne par INSERT ; 4. audit `CREATE`.
+ * Une erreur (ex. trigger de montant) interrompt la suite : l'en-tête reste en base.
+ */
+export function createEntry(input: NewEntryInput, authorId: number): { id: number; pieceNumber: string } {
+  const db = getDb();
+
+  // Journal absent : prefixe vide et next_number à 0, comme les null du legacy.
+  const journal = db
+    .prepare("SELECT sequence_prefix, next_number FROM journals WHERE id = ?")
+    .get(input.journalId) as { sequence_prefix: string; next_number: number } | undefined;
+  const prefix = journal ? String(journal.sequence_prefix) : "";
+  const nextNumber = journal ? Number(journal.next_number) : 0;
+  const year = new Date().getFullYear();
+  const pieceNumber = `${prefix}${year}-${String(nextNumber).padStart(6, "0")}`;
+
+  db.prepare("UPDATE journals SET next_number = next_number + 1 WHERE id = ?").run(input.journalId);
+
+  const header = db
+    .prepare(
+      `INSERT INTO entries (journal_id, entry_date, piece_number, label, status, total_debit, total_credit,
+                            created_by, created_at, posted_at)
+       VALUES (?, ?, ?, ?, 'posted', ?, ?, ?, datetime('now'), datetime('now'))`,
+    )
+    .run(input.journalId, input.entryDate, pieceNumber, input.label, input.totalDebit, input.totalCredit, authorId);
+  const id = Number(header.lastInsertRowid);
+
+  const insertLine = db.prepare(
+    "INSERT INTO entry_lines (entry_id, line_no, account_id, label, debit, credit) VALUES (?, ?, ?, ?, ?, ?)",
+  );
+  for (const l of input.lines) {
+    insertLine.run(id, l.lineNo, l.accountId, l.label, l.debit, l.credit);
+  }
+
+  writeAudit(db, authorId, "CREATE", "entries", id, `Entry created: ${pieceNumber}`);
+  return { id, pieceNumber };
 }
