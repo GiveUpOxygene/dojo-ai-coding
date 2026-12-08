@@ -112,3 +112,44 @@ export function insertAccount(input: AccountInput, authorId: number): number {
     throw err;
   }
 }
+
+/** Compte à modifier (copie simple, sans prototype nul). Undefined si l'id n'existe pas. */
+export function getAccount(id: number): (AccountInput & { id: number }) | undefined {
+  const row = getDb()
+    .prepare("SELECT id, code, label, type, is_active FROM accounts WHERE id = ?")
+    .get(id) as
+    | { id: number; code: string; label: string; type: string; is_active: number }
+    | undefined;
+  if (!row) return undefined;
+  return {
+    id: Number(row.id),
+    code: String(row.code),
+    label: String(row.label),
+    type: String(row.type),
+    is_active: Number(row.is_active),
+  };
+}
+
+/**
+ * Met à jour le compte et écrit l'audit `UPDATE`, dans une même transaction.
+ * B-PLC-2 : l'existence de l'id n'est pas vérifiée. Un id inconnu ne modifie rien,
+ * mais l'audit est écrit comme pour un vrai compte.
+ */
+export function updateAccount(id: number, input: AccountInput, authorId: number): void {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    db.prepare("UPDATE accounts SET code = ?, label = ?, type = ?, is_active = ? WHERE id = ?").run(
+      input.code,
+      input.label,
+      input.type,
+      input.is_active,
+      id,
+    );
+    writeAudit(db, authorId, "UPDATE", "accounts", id, `Account ${input.code} updated`);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}

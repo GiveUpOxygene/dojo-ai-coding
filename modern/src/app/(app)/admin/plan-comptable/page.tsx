@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { listAccounts, type AccountPage } from "@/lib/accounts";
+import { getAccount, listAccounts, type AccountPage } from "@/lib/accounts";
 import AccountForm from "./AccountForm";
 
 /** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
 const SUCCESS_MESSAGES: Record<string, string> = {
   created: "Compte créé.",
+  updated: "Compte mis à jour.",
 };
 
 /** Types de compte, avec le libellé du formulaire legacy. */
@@ -61,10 +62,13 @@ function Pagination({
 export default async function PlanComptablePage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; type?: string; page?: string; succes?: string }>;
+  searchParams: Promise<{ search?: string; type?: string; page?: string; succes?: string; edit?: string }>;
 }) {
   const params = await searchParams;
   const successText = params.succes ? SUCCESS_MESSAGES[params.succes] : undefined;
+  // Mode édition (?edit=<id>). Id inconnu : on retombe en création, comme le legacy.
+  const editId = Number.parseInt(params.edit ?? "0", 10) || 0;
+  const editAccount = editId ? getAccount(editId) : undefined;
   const search = params.search ?? "";
   const type = params.type ?? "";
   // intval() du legacy : une valeur non numérique vaut 0, donc page 1.
@@ -82,7 +86,10 @@ export default async function PlanComptablePage({
       )}
 
       <div className="mt-6">
-        <AccountForm />
+        <AccountForm
+          key={editAccount ? `edit-${editAccount.id}` : "create"}
+          editAccount={editAccount}
+        />
       </div>
 
       <form method="get" action="/admin/plan-comptable" className="mt-6 flex flex-wrap items-end gap-3">
