@@ -1,11 +1,18 @@
 import Link from "next/link";
 import { getAccount, listAccounts, type AccountPage } from "@/lib/accounts";
 import AccountForm from "./AccountForm";
+import DeleteAccountButton from "./DeleteAccountButton";
 
 /** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
 const SUCCESS_MESSAGES: Record<string, string> = {
   created: "Compte créé.",
   updated: "Compte mis à jour.",
+  deleted: "Compte supprimé.",
+};
+
+/** Messages d'erreur de suppression, identiques au legacy. */
+const ERROR_MESSAGES: Record<string, string> = {
+  ecritures: "Impossible de supprimer : ce compte est utilisé dans des écritures.",
 };
 
 /** Types de compte, avec le libellé du formulaire legacy. */
@@ -62,10 +69,11 @@ function Pagination({
 export default async function PlanComptablePage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; type?: string; page?: string; succes?: string; edit?: string }>;
+  searchParams: Promise<{ search?: string; type?: string; page?: string; succes?: string; edit?: string; erreur?: string }>;
 }) {
   const params = await searchParams;
   const successText = params.succes ? SUCCESS_MESSAGES[params.succes] : undefined;
+  const errorText = params.erreur ? ERROR_MESSAGES[params.erreur] : undefined;
   // Mode édition (?edit=<id>). Id inconnu : on retombe en création, comme le legacy.
   const editId = Number.parseInt(params.edit ?? "0", 10) || 0;
   const editAccount = editId ? getAccount(editId) : undefined;
@@ -82,6 +90,12 @@ export default async function PlanComptablePage({
       {successText && (
         <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
           {successText}
+        </div>
+      )}
+
+      {errorText && (
+        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {errorText}
         </div>
       )}
 
@@ -150,10 +164,8 @@ export default async function PlanComptablePage({
                   <Link href={`/admin/plan-comptable?edit=${account.id}`} className={linkClass}>
                     Modifier
                   </Link>
-                  {/* Suppression branchée au ticket 04 : bouton présent sur toutes les lignes, sans effet pour l'instant. */}
-                  <button type="button" className="text-red-600 hover:underline">
-                    Supprimer
-                  </button>
+                  {/* Bouton sur toutes les lignes, sans condition : le contrôle est côté serveur (comme le legacy). */}
+                  <DeleteAccountButton id={account.id} />
                 </td>
               </tr>
             ))}

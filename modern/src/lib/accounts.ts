@@ -153,3 +153,28 @@ export function updateAccount(id: number, input: AccountInput, authorId: number)
     throw err;
   }
 }
+
+/** Nombre de lignes d'écriture utilisant le compte (contrôle de suppression). */
+export function countEntryLinesForAccount(accountId: number): number {
+  const row = getDb()
+    .prepare("SELECT COUNT(*) AS n FROM entry_lines WHERE account_id = ?")
+    .get(accountId) as { n: number };
+  return Number(row.n);
+}
+
+/**
+ * Supprime le compte et écrit l'audit `DELETE`, dans une même transaction.
+ * B-PLC-2 : l'existence de l'id n'est pas vérifiée (un id inconnu écrit quand même l'audit).
+ */
+export function deleteAccount(id: number, authorId: number): void {
+  const db = getDb();
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
+    writeAudit(db, authorId, "DELETE", "accounts", id, "Account deleted");
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
