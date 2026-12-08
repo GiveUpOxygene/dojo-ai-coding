@@ -2,14 +2,36 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
 import { listUsers } from "@/lib/users";
+import UserCreateForm from "./UserCreateForm";
 
-export default async function UtilisateursPage() {
+/** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
+const SUCCESS_MESSAGES: Record<string, string> = {
+  created: "Utilisateur créé.",
+};
+
+export default async function UtilisateursPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ succes?: string }>;
+}) {
+  const { succes } = await searchParams;
+  const successText = succes ? SUCCESS_MESSAGES[succes] : undefined;
   const session = await getSession();
   const users = listUsers();
 
   return (
     <div>
       <h1 className="text-2xl font-bold">Gestion des Utilisateurs</h1>
+
+      {successText && (
+        <div className="mt-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+          {successText}
+        </div>
+      )}
+
+      <div className="mt-6">
+        <UserCreateForm />
+      </div>
 
       <div className="mt-6 overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
         <table className="w-full text-left text-sm">
