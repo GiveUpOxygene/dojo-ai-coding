@@ -17,3 +17,8 @@ export function phpTruthy(value: string): boolean {
 export function asciiUpper(value: string): string {
   return value.replace(/[a-z]/g, (c) => c.toUpperCase());
 }
+
+/** `trim()` de PHP : espaces, tabulations, retours à la ligne, \0 et \x0B aux extrémités. */
+export function phpTrim(value: string): string {
+  return value.replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, "");
+}

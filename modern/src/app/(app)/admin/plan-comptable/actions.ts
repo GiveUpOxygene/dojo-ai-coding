@@ -6,9 +6,12 @@ import {
   accountCodeExists,
   countEntryLinesForAccount,
   deleteAccount,
+  importAccounts,
   insertAccount,
+  parseAccountRows,
   updateAccount,
 } from "@/lib/accounts";
+import { parseCsv } from "@/lib/csv";
 import { phpEmpty, phpTruthy } from "@/lib/legacy";
 
 /** État renvoyé au formulaire : aucune redirection en cas d'erreur (comme le legacy). */
@@ -74,4 +77,23 @@ export async function deleteAccountAction(formData: FormData): Promise<void> {
 
   deleteAccount(id, session.uid);
   redirect("/admin/plan-comptable?succes=deleted");
+}
+
+/**
+ * Import CSV (cf. PRD, « Import CSV »). Pas de fichier : erreur `?erreur=upload`.
+ * Succès : `?succes=imported&importes=N`, le compteur est affiché par la page.
+ */
+export async function importAccountsAction(formData: FormData): Promise<void> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+
+  const file = formData.get("csv_file");
+  // Champ vide : le navigateur envoie un fichier sans nom.
+  if (!(file instanceof File) || file.name === "") {
+    redirect("/admin/plan-comptable?erreur=upload");
+  }
+
+  const rows = parseCsv(await file.text(), ";");
+  const count = importAccounts(parseAccountRows(rows), session.uid);
+  redirect(`/admin/plan-comptable?succes=imported&importes=${count}`);
 }

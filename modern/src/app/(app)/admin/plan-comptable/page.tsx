@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAccount, listAccounts, type AccountPage } from "@/lib/accounts";
 import AccountForm from "./AccountForm";
 import DeleteAccountButton from "./DeleteAccountButton";
+import { importAccountsAction } from "./actions";
 
 /** Messages de succès, identiques au legacy (le code vient de l'URL après redirection). */
 const SUCCESS_MESSAGES: Record<string, string> = {
@@ -13,6 +14,7 @@ const SUCCESS_MESSAGES: Record<string, string> = {
 /** Messages d'erreur de suppression, identiques au legacy. */
 const ERROR_MESSAGES: Record<string, string> = {
   ecritures: "Impossible de supprimer : ce compte est utilisé dans des écritures.",
+  upload: "Erreur lors de l'upload du fichier.",
 };
 
 /** Types de compte, avec le libellé du formulaire legacy. */
@@ -69,10 +71,16 @@ function Pagination({
 export default async function PlanComptablePage({
   searchParams,
 }: {
-  searchParams: Promise<{ search?: string; type?: string; page?: string; succes?: string; edit?: string; erreur?: string }>;
+  searchParams: Promise<{ search?: string; type?: string; page?: string; succes?: string; edit?: string; erreur?: string; importes?: string }>;
 }) {
   const params = await searchParams;
-  const successText = params.succes ? SUCCESS_MESSAGES[params.succes] : undefined;
+  // Import : le message reprend le compteur, sans accord (comme le legacy).
+  const successText =
+    params.succes === "imported"
+      ? `${Number.parseInt(params.importes ?? "0", 10) || 0} comptes importés.`
+      : params.succes
+        ? SUCCESS_MESSAGES[params.succes]
+        : undefined;
   const errorText = params.erreur ? ERROR_MESSAGES[params.erreur] : undefined;
   // Mode édition (?edit=<id>). Id inconnu : on retombe en création, comme le legacy.
   const editId = Number.parseInt(params.edit ?? "0", 10) || 0;
@@ -176,6 +184,17 @@ export default async function PlanComptablePage({
       <Pagination pagination={pagination} search={search} type={type} />
 
       <p className="mt-4 text-sm text-gray-600">Total: {pagination.total} comptes</p>
+
+      <form action={importAccountsAction} encType="multipart/form-data" className="mt-8 flex flex-wrap items-center gap-3">
+        <label htmlFor="csv_file" className="text-sm font-medium text-gray-700">
+          Import CSV:
+        </label>
+        <input id="csv_file" name="csv_file" type="file" accept=".csv" className="text-sm" />
+        <button type="submit" className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50">
+          Importer
+        </button>
+        <small className="text-gray-500">(Format: code;libelle;type;actif)</small>
+      </form>
     </div>
   );
 }
