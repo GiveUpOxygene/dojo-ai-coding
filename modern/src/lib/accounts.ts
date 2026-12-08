@@ -1,0 +1,80 @@
+import { getDb } from "@/lib/db";
+import { phpTruthy } from "@/lib/legacy";
+
+/** Ligne du plan comptable (cf. docs/issues/plan-comptable/PRD.md). */
+export type AccountRow = {
+  id: number;
+  code: string;
+  label: string;
+  type: string;
+  is_active: number;
+};
+
+export const PER_PAGE = 50;
+
+export type AccountFilters = { search: string; type: string };
+
+export type AccountPage = {
+  rows: AccountRow[];
+  total: number;
+  page: number;
+  totalPages: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+};
+
+/**
+ * Comptes filtrés et paginés, comme le legacy :
+ * - recherche sur code ou libellé (LIKE, les caractères % et _ restent des jokers) ;
+ * - `if ($search)` / `if ($type_filter)` : la valeur "0" est ignorée ;
+ * - `paginate()` : page < 1 ou non numérique → 1, page > total → dernière page.
+ */
+export function listAccounts(filters: AccountFilters, requestedPage: number): AccountPage {
+  const db = getDb();
+  const where: string[] = ["1=1"];
+  const params: (string | number)[] = [];
+
+  if (phpTruthy(filters.search)) {
+    where.push("(code LIKE ? OR label LIKE ?)");
+    params.push(`%${filters.search}%`, `%${filters.search}%`);
+  }
+  if (phpTruthy(filters.type)) {
+    where.push("type = ?");
+    params.push(filters.type);
+  }
+  const whereSql = where.join(" AND ");
+
+  const countRow = db
+    .prepare(`SELECT COUNT(*) AS n FROM accounts WHERE ${whereSql}`)
+    .get(...params) as { n: number };
+  const total = Number(countRow.n);
+
+  // paginate() du legacy
+  const totalPages = Math.ceil(total / PER_PAGE);
+  const page = Math.max(1, Math.min(requestedPage, totalPages));
+  const offset = (page - 1) * PER_PAGE;
+
+  const rows = db
+    .prepare(
+      `SELECT id, code, label, type, is_active FROM accounts
+        WHERE ${whereSql}
+        ORDER BY code
+        LIMIT ? OFFSET ?`,
+    )
+    .all(...params, PER_PAGE, offset) as AccountRow[];
+
+  return {
+    rows: rows.map((r) => ({
+      id: Number(r.id),
+      code: String(r.code),
+      label: String(r.label),
+      type: String(r.type),
+      is_active: Number(r.is_active),
+    })),
+    total,
+    page,
+    totalPages,
+    hasPrev: page > 1,
+    hasNext: page < totalPages,
+  };
+}
